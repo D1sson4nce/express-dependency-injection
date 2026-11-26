@@ -33,7 +33,7 @@ function resolvePath(...paths: string[]) {
     return paths.map(p => `/${p}`.replace(/\/{2,}/g, "/").replace(/\/+$/g, "")).join("") || "/"
 }
 
-export function ControllerData(path: string = "", middleware: NextFunction[] = []) {
+export function Controller(path: string = "", middleware: NextFunction[] = []) {
     const func = Injectable({})
     return <T extends Type<any>>(constructor: T) => {
         func(constructor)

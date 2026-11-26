@@ -1,28 +1,32 @@
 {
-  "name": "@diss0nance/di-express",
-  "version": "1.0.0",
-  "description": "",
-  "main": "dist/index.js",
-  "scripts": {
-    "build": "tsc"
-  },
-  "keywords": [],
-  "author": "Dissonance",
-  "types": "dist/index.d.ts",
-  "files": [
-    "/dist"
-  ],
-  "license": "ISC",
-  "dependencies": {
-    "@diss0nance/dependency-injection": "^1.0.1",
-    "reflect-metadata": "^0.2.2"
-  },
-  "devDependencies": {
-    "@types/express": "^5.0.6",
-    "@types/node": "^26.6.6",
-    "typescript": "^6.0.2"
-  },
-  "peerDependencies": {
-    "express": "^5.3.0"
-  }
+    "name": "@diss0nance/di-express",
+    "version": "1.0.0",
+    "description": "",
+    "main": "dist/index.js",
+    "scripts": {
+        "build": "tsc"
+    },
+    "keywords": [],
+    "author": "Dissonance",
+    "types": "dist/index.d.ts",
+    "files": [
+        "/dist"
+    ],
+    "license": "ISC",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/D1sson4nce/express-dependency-injection"
+    },
+    "dependencies": {
+        "@diss0nance/dependency-injection": "^1.0.1",
+        "reflect-metadata": "^0.2.2"
+    },
+    "devDependencies": {
+        "@types/express": "^5.0.6",
+        "@types/node": "^26.6.6",
+        "typescript": "^6.0.2"
+    },
+    "peerDependencies": {
+        "express": "^5.3.0"
+    }
 }
