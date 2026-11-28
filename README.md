@@ -69,3 +69,14 @@ class UsersController {
     deleteUser() { }
 }
 ```
+## Optional: Zod integration
+You can pass a zod schema through the parameter decorators to verify user input.
+```typescript
+import { z } from "zod"
+
+@Get(":id")
+getUserById(@Params("id", z.coerce.number().int()) id: number) { }
+
+@Post()
+createUser(@Body(z.object({ name: z.string().min(1), email: z.email() })) body: User) { }
+```

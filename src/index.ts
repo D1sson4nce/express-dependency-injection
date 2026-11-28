@@ -87,7 +87,7 @@ export default function api(config: ModuleConfig) {
     }
 
     router.use((error: any, _: Request, res: Response, next: NextFunction) => {
-        if(error.message === "Validation failed") {
+        if(error.message === "Schema validation failed") {
             res.status(400).json({
                 error: error.message,
                 source: error.source,
@@ -121,7 +121,7 @@ function resolveParams(types: Function[], parameters: Parameter[], req: Request,
         const schemaParse = parameter.schema.safeParse(value)
         if(schemaParse.success) return schemaParse.data
 
-        throw Object.assign(new Error("Validation failed"), {
+        throw Object.assign(new Error("Schema validation failed"), {
             status: 400,
             source: parameter.type,
             issues: schemaParse.error.issues.map(i => {
