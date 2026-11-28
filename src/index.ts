@@ -6,7 +6,7 @@ const CONTROLLER_KEY = Symbol("controller-path")
 const ENDPOINT_KEY = Symbol("endpoints")
 const PARAMETER_KEY = Symbol("parameter")
 
-export type ExpressMethod = "use" | "get" | "put" | "patch" | "delete" | "head" | "options"
+export type ExpressMethod = "use" | "get" | "post" | "put" | "patch" | "delete" | "head" | "options"
 export type ParameterTypes = "req" | "res" | "next" | "headers" | "params" | "query" | "body"
 
 export interface ControllerData {
@@ -27,6 +27,7 @@ export interface Parameter {
     type: ParameterTypes
     index: number
     propertyKey?: string
+    schema?: Schema
 }
 
 function resolvePath(...paths: string[]) {
@@ -45,7 +46,7 @@ export default function api(config: ModuleConfig) {
     config.dependencies ??= []
     const controllers = config.dependencies.filter(d => Reflect.hasOwnMetadata(CONTROLLER_KEY, d))
 
-    const ApiModule = class<T extends Object> {
+    const ApiModule = class {
         readonly controllers: ControllerInstance[]
         constructor(...controllers: ControllerInstance[]) { this.controllers = controllers}
     }
@@ -70,9 +71,12 @@ export default function api(config: ModuleConfig) {
                 ...endpoint.middleware
             ]
 
+            const types: Function[] = Reflect.getMetadata("design:paramtypes", controller.prototype, endpoint.key) ?? []
+            const parameters: Parameter[] = Reflect.getOwnMetadata(PARAMETER_KEY, controller, endpoint.key) ?? []
+
             router[endpoint.method](path, ...middleware, async (req, res, next) => {
                 try {
-                    const args = resolveParams(controller, endpoint.key, req, res, next)
+                    const args = resolveParams(types, parameters, req, res, next)
                     const result = await instance[endpoint.key](...args)
                     if(result !== undefined && !res.headersSent) res.send(result)
                 } catch (error) {
@@ -82,29 +86,56 @@ export default function api(config: ModuleConfig) {
         }
     }
 
+    router.use((error: any, _: Request, res: Response, next: NextFunction) => {
+        if(error.message === "Validation failed") {
+            res.status(400).json({
+                error: error.message,
+                source: error.source,
+                issues: error.issues
+            })
+            return
+        }
+        
+        next(error)
+    })
     
     return router
 }
 
-function resolveParams(constructor: Type<any>, key: string, req: Request, res: Response, next: NextFunction) {
-    const types: Function[] = Reflect.getMetadata("design:paramtypes", constructor.prototype, key) ?? []
-    const parameters: Parameter[] = Reflect.getOwnMetadata(PARAMETER_KEY, constructor, key)
-    
+function resolveParams(types: Function[], parameters: Parameter[], req: Request, res: Response, next: NextFunction) {
     return types.map((type, i) => {
         const parameter = parameters.find(p => p.index == i)
         if(!parameter) return
 
         switch(parameter.type) {
-            case "req": return res;
-            case "res": return req;
+            case "req": return req;
+            case "res": return res;
             case "next": return next;
-            default: return parameter.propertyKey === undefined ? req[parameter.type] : req[parameter.type]?.[parameter.propertyKey]
+            default: break;
         }
+
+        const value = parameter.propertyKey === undefined ? req[parameter.type] : req[parameter.type]?.[parameter.propertyKey]
+
+        if(!parameter.schema) return value
+
+        const schemaParse = parameter.schema.safeParse(value)
+        if(schemaParse.success) return schemaParse.data
+
+        throw Object.assign(new Error("Validation failed"), {
+            status: 400,
+            source: parameter.type,
+            issues: schemaParse.error.issues.map(i => {
+                return {
+                    path: i.path,
+                    message: i.message
+                }
+            })
+        })
     })
 }
 
 function methodDecorator(method: ExpressMethod) {
-    return (path: string = "", middleware: NextFunction[] = []) => (target: any, key: string, descriptor: PropertyDescriptor) => {
+    return (path: string = "", middleware: NextFunction[] = []) => (target: any, key: string, _: PropertyDescriptor) => {
         const constructor = target.constructor
         const endpoints: Endpoint[] = Reflect.getOwnMetadata(ENDPOINT_KEY, constructor) ?? []
         endpoints.push({ method, path: resolvePath(path), key, middleware })
@@ -114,6 +145,7 @@ function methodDecorator(method: ExpressMethod) {
 
 export const Use = methodDecorator("use")
 export const Get = methodDecorator("get")
+export const Post = methodDecorator("post")
 export const Put = methodDecorator("put")
 export const Patch = methodDecorator("patch")
 export const Delete = methodDecorator("delete")
@@ -122,23 +154,30 @@ export const Options = methodDecorator("options")
 
 interface ParameterDecoratorFactory {
     (target: object, key: string, index: number): void
-    (name?: string): (target: object, key: string, index: number) => void
+    (schema?: Schema): (target: object, key: string, index: number) => void
+    (name: string, schema?: Schema): (target: object, key: string, index: number) => void
+}
+
+interface Schema<T = unknown> {
+    safeParse(value: unknown): { success: true, data: T } | { success: false, error: { issues: { path: unknown, message: unknown }[] } }
 }
 
 function parameterDecorator(type: ParameterTypes) {
-    const apply = (propertyKey?: string) => (target: any, key: string, index: number) => {
+    const apply = (propertyKey?: string, schema?: Schema) => (target: any, key: string, index: number) => {
         const constructor = target.constructor
         const parameters: Parameter[] = Reflect.getOwnMetadata(PARAMETER_KEY, constructor, key) ?? []
-        parameters.push({ type, index, propertyKey })
+        parameters.push({ type, index, propertyKey, schema })
         Reflect.defineMetadata(PARAMETER_KEY, parameters, constructor, key)
     }
 
     return ((...args: any[]) => {
         if(typeof args[2] === "number") {
-            return apply(undefined)(args[0], args[1], args[2])
+            return apply(undefined, undefined)(args[0], args[1], args[2])
         }
 
-        return apply(args[0])
+        const name = typeof args[0] === "string" ? args[0]: undefined
+        const schema = args.find(a => typeof a === "object" && a !== null && typeof (a as Schema).safeParse === "function")
+        return apply(name, schema)
     }) as ParameterDecoratorFactory
 }
 

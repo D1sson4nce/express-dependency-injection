@@ -27,8 +27,8 @@ app.use(api({
 
 ## Controller example
 ```typescript
-import { Controller, Get, Next, Params, Res, Use, Post, Body } from "@diss0nance/di-express"
-import express, { NextFunction, Response } from "express"
+import { Controller, Get, Next, Params, Res, Use, Post, Body, Patch, Req, Delete } from "@diss0nance/di-express"
+import { NextFunction, Request, Response } from "express"
 
 @Controller("/users")
 class UsersController {
@@ -61,7 +61,7 @@ class UsersController {
     }
 
     @Patch(":id") 
-    editUser(@Params("id") id: number, @Body body: User) {
+    editUser(@Params("id") id: number, @Req req: Request) {
 
     }
 
