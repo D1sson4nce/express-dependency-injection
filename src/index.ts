@@ -1,6 +1,6 @@
 import "reflect-metadata"
 import { buildModule, Injectable, Module, ModuleConfig, Type } from "@diss0nance/dependency-injection"
-import { Router, NextFunction, Request, Response } from "express"
+import { Router, NextFunction, Request, Response, RequestHandler } from "express"
 
 const CONTROLLER_KEY = Symbol("controller-path")
 const ENDPOINT_KEY = Symbol("endpoints")
@@ -11,7 +11,7 @@ export type ParameterTypes = "req" | "res" | "next" | "headers" | "params" | "qu
 
 export interface ControllerData {
     path: string
-    middleware: []
+    middleware: RequestHandler[]
 }
 
 export type ControllerInstance = Record<string, (...args: unknown[]) => void> 
@@ -20,7 +20,7 @@ export interface Endpoint {
     method: ExpressMethod
     path: string
     key: string
-    middleware: NextFunction[]
+    middleware: RequestHandler[]
 }
 
 export interface Parameter {
@@ -34,7 +34,7 @@ function resolvePath(...paths: string[]) {
     return paths.map(p => `/${p}`.replace(/\/{2,}/g, "/").replace(/\/+$/g, "")).join("") || "/"
 }
 
-export function Controller(path: string = "", middleware: NextFunction[] = []) {
+export function Controller(path: string = "", middleware: RequestHandler[] = []) {
     const func = Injectable({})
     return <T extends Type<any>>(constructor: T) => {
         func(constructor)
@@ -135,7 +135,7 @@ function resolveParams(types: Function[], parameters: Parameter[], req: Request,
 }
 
 function methodDecorator(method: ExpressMethod) {
-    return (path: string = "", middleware: NextFunction[] = []) => (target: any, key: string, _: PropertyDescriptor) => {
+    return (path: string = "", middleware: RequestHandler[] = []) => (target: any, key: string, _: PropertyDescriptor) => {
         const constructor = target.constructor
         const endpoints: Endpoint[] = Reflect.getOwnMetadata(ENDPOINT_KEY, constructor) ?? []
         endpoints.push({ method, path: resolvePath(path), key, middleware })
