@@ -48,16 +48,16 @@ export function Controller(path: string = "", middleware: RequestHandler[] = [])
     }
 }
 
-function flatten(api: ApiConfig, path = ""): { dependency: Type<any>, path: string }[] {
+function flatten(api: ApiConfig, path = "", middleware: RequestHandler[] = []): { dependency: Type<any>, path: string, middleware: RequestHandler[] }[] {
     api.controllers ??= []
     return api.controllers.flatMap(d => {
-        if(typeof d === "function") return { dependency: d, path }
-        return flatten(d, resolvePath(path, d.path ?? ""))
+        if(typeof d === "function") return { dependency: d, path, middleware: middleware }
+        return flatten(d, resolvePath(path, d.path ?? ""), [...middleware, ...(api.middleware ?? [])])
     })
 }
 
 export default function api(config: ApiConfig) {
-    const dependencies = flatten(config, config.path)
+    const dependencies = flatten(config, config.path, config.middleware)
     const controllers = dependencies.filter(d => Reflect.hasOwnMetadata(CONTROLLER_KEY, d.dependency))
 
     const ApiModule = class {
@@ -85,6 +85,7 @@ export default function api(config: ApiConfig) {
             console.log(path);
             
             const middleware = [
+                ...controller.middleware,
                 ...controllerData.middleware,
                 ...endpoint.middleware
             ]
