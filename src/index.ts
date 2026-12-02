@@ -1,5 +1,5 @@
 import "reflect-metadata"
-import { buildModule, Injectable, Module, ModuleConfig, Type } from "@diss0nance/dependency-injection"
+import { buildModule, Injectable, Module, Type } from "@diss0nance/dependency-injection"
 import { Router, NextFunction, Request, Response, RequestHandler } from "express"
 
 const CONTROLLER_KEY = Symbol("controller-path")
@@ -8,6 +8,12 @@ const PARAMETER_KEY = Symbol("parameter")
 
 export type ExpressMethod = "use" | "get" | "post" | "put" | "patch" | "delete" | "head" | "options"
 export type ParameterTypes = "req" | "res" | "next" | "headers" | "params" | "query" | "body"
+
+export interface ApiConfig {
+    path?: string
+    controllers?: Array<Type<any> | ApiConfig>,
+    middleware?: RequestHandler[]
+}
 
 export interface ControllerData {
     path: string
@@ -42,16 +48,24 @@ export function Controller(path: string = "", middleware: RequestHandler[] = [])
     }
 }
 
-export default function api(config: ModuleConfig) {
-    config.dependencies ??= []
-    const controllers = config.dependencies.filter(d => Reflect.hasOwnMetadata(CONTROLLER_KEY, d))
+function flatten(api: ApiConfig, path = ""): { dependency: Type<any>, path: string }[] {
+    api.controllers ??= []
+    return api.controllers.flatMap(d => {
+        if(typeof d === "function") return { dependency: d, path }
+        return flatten(d, resolvePath(path, d.path ?? ""))
+    })
+}
+
+export default function api(config: ApiConfig) {
+    const dependencies = flatten(config, config.path)
+    const controllers = dependencies.filter(d => Reflect.hasOwnMetadata(CONTROLLER_KEY, d.dependency))
 
     const ApiModule = class {
         readonly controllers: ControllerInstance[]
         constructor(...controllers: ControllerInstance[]) { this.controllers = controllers}
     }
-    Reflect.defineMetadata("design:paramtypes", controllers, ApiModule)
-    Module(config)(ApiModule)
+    Reflect.defineMetadata("design:paramtypes", controllers.map(c => c.dependency), ApiModule)
+    Module({ dependencies: dependencies.map(c => c.dependency) })(ApiModule)
     
     const module = buildModule(ApiModule)
     const controllerInstances = module.controllers
@@ -60,19 +74,23 @@ export default function api(config: ModuleConfig) {
     
     for (const [i, controller] of controllers.entries()) {
         const instance = controllerInstances[i]
-        const controllerData: ControllerData = Reflect.getOwnMetadata(CONTROLLER_KEY, controller)
+        const controllerData: ControllerData = Reflect.getOwnMetadata(CONTROLLER_KEY, controller.dependency)
         if(!controllerData) continue
 
-        const endpoints: Endpoint[] = Reflect.getOwnMetadata(ENDPOINT_KEY, controller)
+        const endpoints: Endpoint[] = Reflect.getOwnMetadata(ENDPOINT_KEY, controller.dependency)
+        if(!endpoints) continue
+        
         for (const endpoint of endpoints) {
-            const path = resolvePath(controllerData.path, endpoint.path)
+            const path = resolvePath(controller.path, controllerData.path, endpoint.path)
+            console.log(path);
+            
             const middleware = [
                 ...controllerData.middleware,
                 ...endpoint.middleware
             ]
 
-            const types: Function[] = Reflect.getMetadata("design:paramtypes", controller.prototype, endpoint.key) ?? []
-            const parameters: Parameter[] = Reflect.getOwnMetadata(PARAMETER_KEY, controller, endpoint.key) ?? []
+            const types: Function[] = Reflect.getMetadata("design:paramtypes", controller.dependency.prototype, endpoint.key) ?? []
+            const parameters: Parameter[] = Reflect.getOwnMetadata(PARAMETER_KEY, controller.dependency, endpoint.key) ?? []
 
             router[endpoint.method](path, ...middleware, async (req, res, next) => {
                 try {
