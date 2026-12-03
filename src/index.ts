@@ -11,6 +11,7 @@ export type ParameterTypes = "req" | "res" | "next" | "headers" | "params" | "qu
 
 export interface ApiConfig {
     path?: string
+    dependencies?: Array<Type<any> | ApiConfig>,
     controllers?: Array<Type<any> | ApiConfig>,
     middleware?: RequestHandler[]
 }
@@ -49,8 +50,8 @@ export function Controller(path: string = "", middleware: RequestHandler[] = [])
 }
 
 function flatten(api: ApiConfig, path = "", middleware: RequestHandler[] = []): { dependency: Type<any>, path: string, middleware: RequestHandler[] }[] {
-    api.controllers ??= []
-    return api.controllers.flatMap(d => {
+    api.dependencies = [...(api.dependencies ?? []), ...(api.controllers ?? [])]
+    return api.dependencies.flatMap(d => {
         if(typeof d === "function") return { dependency: d, path, middleware: middleware }
         return flatten(d, resolvePath(path, d.path ?? ""), [...middleware, ...(d.middleware ?? [])])
     })
