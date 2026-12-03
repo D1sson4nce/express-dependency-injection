@@ -52,7 +52,7 @@ function flatten(api: ApiConfig, path = "", middleware: RequestHandler[] = []): 
     api.controllers ??= []
     return api.controllers.flatMap(d => {
         if(typeof d === "function") return { dependency: d, path, middleware: middleware }
-        return flatten(d, resolvePath(path, d.path ?? ""), [...middleware, ...(api.middleware ?? [])])
+        return flatten(d, resolvePath(path, d.path ?? ""), [...middleware, ...(d.middleware ?? [])])
     })
 }
 
@@ -82,7 +82,6 @@ export default function api(config: ApiConfig) {
         
         for (const endpoint of endpoints) {
             const path = resolvePath(controller.path, controllerData.path, endpoint.path)
-            console.log(path);
             
             const middleware = [
                 ...controller.middleware,
