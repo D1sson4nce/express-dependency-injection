@@ -127,8 +127,8 @@ function resolveParams(types: Function[], parameters: Parameter[], req: Request,
         if(!parameter) return
 
         switch(parameter.type) {
-            case "req": return req;
-            case "res": return res;
+            case "req": return parameter.propertyKey === undefined ? req : req[<keyof Request>parameter.propertyKey];
+            case "res": return parameter.propertyKey === undefined ? res : res[<keyof Response>parameter.propertyKey];
             case "next": return next;
             default: break;
         }
