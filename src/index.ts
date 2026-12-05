@@ -200,8 +200,8 @@ function parameterDecorator(type: ParameterTypes) {
     }) as ParameterDecoratorFactory
 }
 
-export const Req = parameterDecorator("req")()
-export const Res = parameterDecorator("res")()
+export const Req = parameterDecorator("req")
+export const Res = parameterDecorator("res")
 export const Next = parameterDecorator("next")()
 export const Headers = parameterDecorator("headers")
 export const Params = parameterDecorator("params")
